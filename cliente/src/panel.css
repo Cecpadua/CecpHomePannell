@@ -221,6 +221,24 @@ h3 {
 .lit span:before {
   margin-left: auto;
 }
+.group-heading {
+  flex-wrap: wrap;
+}
+.master {
+  width: auto;
+  padding: 0 8px;
+}
+.master.partial.lit span {
+  background: #b7730a;
+}
+@media (max-width: 520px) {
+  .group-heading .flex {
+    width: 100%;
+  }
+  .master {
+    margin-right: auto;
+  }
+}
 .grid .flex {
   gap: 5px;
 }

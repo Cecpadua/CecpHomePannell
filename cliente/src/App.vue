@@ -21,10 +21,12 @@ const lights = computed(() =>
 )
 const groups = computed(() =>
   [...data.value.lightgroup, { id: null, name: '未分组' }]
-    .map((g) => ({
-      ...g,
-      items: lights.value.filter((l) => l.lightgroup_id === g.id),
-    }))
+    .map((g) => {
+      const items = lights.value.filter((l) => l.lightgroup_id === g.id)
+      const count = items.filter((l) => l.status === true).length
+      const unknown = items.some((l) => l.status === null)
+      return { ...g, items, count, unknown }
+    })
     .filter((g) => g.items.length),
 )
 const devices = computed(() => data.value[page.value] || [])
@@ -143,11 +145,22 @@ onUnmounted(() => {
         </div>
       </div>
       <section v-for="g in groups" :key="g.id">
-        <div class="bar">
+        <div class="bar group-heading">
           <h2>
-            {{ g.name }} <small>{{ g.items.length }}</small>
+            {{ g.name }} <small>{{ g.unknown ? '状态未知' : g.count + '/' + g.items.length + ' 已开' }}</small>
           </h2>
           <div class="flex">
+            <button
+              class="switch master"
+              :class="{ lit: g.count && !g.unknown, partial: g.count && g.count < g.items.length }"
+              role="switch"
+              :aria-label="g.name + '总开关'"
+              :aria-checked="g.count > 0"
+              :disabled="!online || busy || g.unknown"
+              @click="control(g.items, g.count ? 'off' : 'on', 'light', g.name + (g.count ? '全关' : '全开'))"
+            >
+              总开关<span></span>
+            </button>
             <button
               v-for="(label, index) in ['全开', '全关']"
               :key="label"
