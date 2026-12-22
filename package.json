@@ -2,7 +2,11 @@
   "name": "cecppanelcontroller",
   "version": "1.0.0",
   "scripts": {
-    "dev": "npm run start --prefix server && npm run dev --prefix client"
+    "setup": "npm ci --prefix server && npm ci --prefix cliente",
+    "build": "npm run build --prefix cliente",
+    "start": "npm start --prefix server",
+    "dev": "npm run build && npm start",
+    "test": "npm test --prefix server"
   },
   "dependencies": {
     "concurrently": "^7.0.0",

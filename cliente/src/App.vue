@@ -1,157 +1,240 @@
-<template>
-  <v-app>
-    <v-system-bar app style="justify-content: space-between !important;">
-      <div>
-        <span>
-          <v-icon :color="connection?'green':'red'" icon="mdi-circle" title="连接状态"></v-icon>
-          <span class="vertical-align-middle ms-1">{{ connection?'已连接':'未连接' }}</span>
-          <span v-if="device_count > 1">
-            <span class="mx-1">|</span>
-            <v-icon icon="mdi-tablet-cellphone"></v-icon><span class="vertical-align-middle ms-1">除本机外，还有{{ device_count-1 }}设备在线</span>
-          </span>
-        </span>
-        
-
-        
-      </div>
-      <div>
-        <v-icon icon="mdi-wifi-strength-4"></v-icon>
-        <span class="ms-2">{{ date_time }}</span>
-      </div>
-    </v-system-bar>
-    <v-navigation-drawer v-model="drawer" rail permanent>
-      <v-list v-model:selected="currentPanel" density="compact" nav style="height: 100%; align-content: center;" mandatory>
-        <v-list-item prepend-icon="mdi-lightbulb-group" title="灯控" value="LightPanel"></v-list-item>
-        <v-list-item prepend-icon="mdi-stairs" title="台阶" value="StairPanel"></v-list-item>
-        <v-list-item prepend-icon="mdi-webcam" title="相机" value="CameraPanel"></v-list-item>
-        <v-list-item prepend-icon="mdi-cog" title="设置" value="SettingPanel"></v-list-item>
-      </v-list>
-    </v-navigation-drawer>
-    <v-main>
-      <v-container class="h-100">
-        <template v-for="panel in currentPanel" :key="panel">
-          <KeepAlive>
-            <LightPanel v-if="panel === 'LightPanel'" />
-          </KeepAlive>
-            <StairPanel v-if="panel === 'StairPanel'"/>
-            <CameraPanel v-if="panel === 'CameraPanel'"/>
-            <SettingPanel v-if="panel === 'SettingPanel'" />
-
-        </template>
-      </v-container>
-      <v-snackbar
-        v-model="store.state.toast.show"
-        :timeout="5000"
-        :color="store.state.toast.color"
-        elevation="24"
-        @update:modelValue="store.commit('clearToast')">
-        {{ store.state.toast.text }}
-      </v-snackbar>
-
-      
-      
-    </v-main>
-  </v-app>
-  <ConfirmDialog />
-  <LoadingDialog />
-</template>
-
 <script setup>
+import { computed, ref, onUnmounted } from 'vue'
+import Settings from './Settings.vue'
 
-import LightPanel from '@/components/LightPanel.vue'
-import StairPanel from '@/components/StairPanel.vue'
-import SettingPanel from '@/components/SettingPanel.vue'
-import CameraPanel from '@/components/CameraPanel.vue'
-
-import ConfirmDialog from '@/components/ConfirmDialog.vue'
-import LoadingDialog from '@/components/LoadingDialog.vue'
-
-import { ref, computed, onMounted,inject } from 'vue'
-import { useStore } from 'vuex'
-
-let store = useStore();
-
-const drawer = ref(true)
-const currentPanel = ref(['LightPanel'])
-const device_count = ref(0)
-const connection = ref(false)
-
-// update date_time every second
-const date_time = ref(new Date().toLocaleString());
-setInterval(() => {
-  date_time.value = new Date().toLocaleString()
-}, 1000)
-
-
-
-const socketService = inject('$socketService');
-
-onMounted(() => {
-    socketService.addOnConnectionListener(() => {
-
-      store.dispatch('init').then((result) => {
-        store.commit('setDialog', {dialog: 'loading', value: false})
-        connection.value = true
-      }).catch((err) => {
-        store.commit('setToast', {toast: { text: '初始化失败！', color: 'error' }});
-      });
-    });
-
-    socketService.addOnMessageListener((message) => {
-      if(JSON.parse(message).type === 'total') {
-        device_count.value = (JSON.parse(message).data) || 1
-        console.log("当前在线人数",device_count.value)
-      }
-
-      //同步其他人的操作
-      // {"type":"light","id":1,"value":true,"cmd":"AABBCCDDEEFF","ip":"localhost"}
-      // {"type":"light","id":1,"value":false,"cmd":"FFEEDDCCBBAA","ip":"localhost"}
-
-      if(JSON.parse(message).type === 'lightgroup' && JSON.parse(message).action === 'add') {
-        store.dispatch('fetchtLightGroups')
-      }
-      if(JSON.parse(message).type === 'lightgroup' && JSON.parse(message).action === 'update') {
-        store.dispatch('fetchtLightGroups')
-      }
-      if(JSON.parse(message).type === 'lightgroup' && JSON.parse(message).action === 'delete') {
-        store.dispatch('fetchtLightGroups')
-      }
-
-      if(JSON.parse(message).type === 'stair' && JSON.parse(message).action === 'add') {
-        store.dispatch('fetchStairs')
-      }
-      if(JSON.parse(message).type === 'stair' && JSON.parse(message).action === 'update') {
-        store.dispatch('fetchStairs')
-      }
-      if(JSON.parse(message).type === 'stair' && JSON.parse(message).action === 'delete') {
-        store.dispatch('fetchStairs')
-      }
-
-      if(JSON.parse(message).type === 'camera' && JSON.parse(message).action === 'add') {
-        store.dispatch('fetchWebcams')
-      }
-      if(JSON.parse(message).type === 'camera' && JSON.parse(message).action === 'update') {
-        store.dispatch('fetchWebcams')
-      }
-      if(JSON.parse(message).type === 'camera' && JSON.parse(message).action === 'delete') {
-        store.dispatch('fetchWebcams')
-      }
-    });
-
-    socketService.addOnDisconnectionListener(() => {
-      store.commit('setDialog', {dialog: 'loading', value: true, text: '正在连接', })
-      connection.value = false
-    });
-
-    socketService.addOnErrorListener((error) => {
-      store.commit('setDialog', {dialog: 'loading', value: true, text: '正在连接', })
-      connection.value = false
-    });
-
+const tabs = {
+  light: ['灯光', 'lightbulb-outline'],
+  stair: ['合唱台', 'stairs'],
+  camera: ['相机', 'webcam'],
+  settings: ['设置', 'cog-outline'],
+}
+const page = ref('light'),
+  online = ref(false),
+  busy = ref(false),
+  notice = ref(''),
+  failed = ref(false)
+const data = ref({ light: [], lightgroup: [], stair: [], camera: [] })
+const lights = computed(() =>
+  data.value.light
+    .filter((l) => l.ready)
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh', { numeric: true })),
+)
+const groups = computed(() =>
+  [...data.value.lightgroup, { id: null, name: '未分组' }]
+    .map((g) => ({
+      ...g,
+      items: lights.value.filter((l) => l.lightgroup_id === g.id),
+    }))
+    .filter((g) => g.items.length),
+)
+const devices = computed(() => data.value[page.value] || [])
+const actions = computed(() =>
+  page.value === 'camera' ? ['上升', '停止', '下降'] : ['展开', '停止', '收起'],
+)
+let timer
+function toast(message, error = false) {
+  clearTimeout(timer)
+  notice.value = message
+  failed.value = error
+  timer = setTimeout(() => (notice.value = ''), error ? 8000 : 2800)
+}
+async function request(url, method, body) {
+  if (!online.value) throw Error('服务未连接')
+  const res = await fetch('/api/' + url, {
+    method,
+    headers: { 'Content-Type': 'application/json', 'X-Panel': '1' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(90000),
+  })
+  if (!res.ok) throw Error((await res.json()).error || '请求失败')
+}
+async function control(items, action, type = page.value, label = '') {
+  if (
+    label &&
+    action !== 'cmdStop' &&
+    !confirm('确认' + label + '（' + items.length + (type === 'light' ? ' 盏）？' : ' 台）？'))
+  )
+    return
+  const light = type === 'light'
+  if (light) busy.value = true
+  try {
+    await request('control', 'POST', { type, action, ids: items.map((i) => i.id) })
+    if (action !== 'read')
+      toast(
+        data.value.simulate ? '模拟操作完成' : light ? '已读回灯光状态' : '指令已发送，请确认设备动作',
+      )
+  } catch (e) {
+    toast(e.message, true)
+  } finally {
+    if (light) busy.value = false
+  }
+}
+function refresh() {
+  if (lights.value.length && !busy.value) control(lights.value, 'read', 'light')
+}
+const stream = new EventSource('/api/events')
+stream.onmessage = (e) => {
+  const first = !online.value
+  data.value = JSON.parse(e.data)
+  online.value = true
+  if (first) refresh()
+}
+stream.onerror = () => {
+  online.value = false
+}
+onUnmounted(() => {
+  stream.close()
+  clearTimeout(timer)
 })
-
 </script>
-
-<style scoped>
-
-</style>
+<template>
+  <header>
+    <div class="wrap bar">
+      <strong><i class="mdi mdi-lightbulb-group-outline"></i> CECP <span>智能控制台</span></strong>
+      <div class="flex">
+        <small v-if="online" class="mode">{{ data.simulate ? '模拟模式' : '现场模式' }}</small>
+        <span class="connection"
+          ><b :class="{ connected: online }"></b
+          >{{ online ? '已连接 · ' + data.total + ' 终端' : '正在重连' }}</span
+        >
+      </div>
+    </div>
+  </header>
+  <nav>
+    <div class="wrap">
+      <button
+        v-for="([name, icon], key) in tabs"
+        :key="key"
+        :class="{ selected: page === key }"
+        @click="page = key"
+      >
+        <i :class="'mdi mdi-' + icon"></i>{{ name }}
+      </button>
+    </div>
+  </nav>
+  <main class="wrap">
+    <p v-if="!online" class="warning">控制服务未连接，正在自动重试。显示的数据可能已过期。</p>
+    <template v-if="page === 'light'">
+      <div class="bar hero">
+        <div>
+          <h1>
+            灯光控制
+            <button class="plain" :disabled="!online || busy || !lights.length" @click="refresh">
+              <i class="mdi mdi-refresh"></i>{{ busy ? '同步中' : '刷新' }}
+            </button>
+          </h1>
+          <p>
+            {{ lights.length }} 盏灯　·　{{ lights.filter((l) => l.status === true).length }} 已开　·　{{
+              lights.filter((l) => l.status === null).length
+            }}
+            未知
+          </p>
+        </div>
+        <div class="flex">
+          <button
+            v-for="(label, index) in ['全场开启', '全场关闭']"
+            :key="label"
+            :disabled="!online || busy || !lights.length"
+            :class="{ primary: !index }"
+            @click="control(lights, index ? 'off' : 'on', 'light', label)"
+          >
+            <i :class="index ? 'mdi mdi-power' : 'mdi mdi-white-balance-sunny'"></i>{{ label }}
+          </button>
+        </div>
+      </div>
+      <section v-for="g in groups" :key="g.id">
+        <div class="bar">
+          <h2>
+            {{ g.name }} <small>{{ g.items.length }}</small>
+          </h2>
+          <div class="flex">
+            <button
+              v-for="(label, index) in ['全开', '全关']"
+              :key="label"
+              :disabled="!online || busy"
+              @click="control(g.items, index ? 'off' : 'on', 'light', g.name + label)"
+            >
+              {{ label }}
+            </button>
+          </div>
+        </div>
+        <div class="grid">
+          <article v-for="l in g.items" :key="l.id" :class="{ lit: l.status }">
+            <div class="bar">
+              <i class="mdi" :class="l.status ? 'mdi-lightbulb-on' : 'mdi-lightbulb-outline'"></i
+              ><small :title="l.ip">CH {{ String(l.channel).padStart(2, '0') }}</small>
+            </div>
+            <h3>{{ l.name }}</h3>
+            <div class="bar" v-if="l.status === null">
+              <small>未知</small>
+              <div class="flex">
+                <button :disabled="busy || !online" @click="control([l], 'on')">开</button
+                ><button :disabled="busy || !online" @click="control([l], 'off')">关</button>
+              </div>
+            </div>
+            <button
+              v-else
+              class="switch"
+              role="switch"
+              :aria-checked="l.status"
+              :aria-label="l.name"
+              :disabled="!online || busy"
+              @click="control([l], l.status ? 'off' : 'on')"
+            >
+              {{ l.status ? '已开启' : '已关闭' }}<span></span>
+            </button>
+          </article>
+        </div>
+      </section>
+      <p v-if="!lights.length">暂无可用灯光，请在设置中绑定通道。</p>
+      <button class="plain" v-if="data.light.length > lights.length" @click="page = 'settings'">
+        {{ data.light.length - lights.length }} 条灯光记录待配置　→
+      </button>
+    </template>
+    <Settings
+      v-else-if="page === 'settings'"
+      :data="data"
+      :request="request"
+      :online="online"
+      @toast="toast"
+    />
+    <template v-else>
+      <h1>{{ tabs[page][0] }}控制</h1>
+      <p v-if="!devices.length">暂无设备，请在设置中添加。</p>
+      <div class="machines">
+        <article
+          v-for="d in [
+            { id: 0, name: '全部已配置设备', ready: devices.some((r) => r.ready) },
+            ...devices,
+          ]"
+          :key="d.id"
+        >
+          <i :class="'mdi mdi-' + tabs[page][1]"></i>
+          <h2>{{ d.name }}</h2>
+          <p>{{ d.ready ? d.ip || '统一控制' : '地址或指令待配置' }}</p>
+          <div class="flex">
+            <button
+              v-for="(key, i) in ['cmdUp', 'cmdStop', 'cmdDown']"
+              :key="key"
+              :class="{ stop: i === 1 }"
+              :disabled="!online || !d.ready"
+              @click="
+                control(
+                  d.id ? [d] : devices.filter((r) => r.ready),
+                  key,
+                  page,
+                  d.id ? '' : '全部' + actions[i],
+                )
+              "
+            >
+              {{ actions[i] }}
+            </button>
+          </div>
+        </article>
+      </div>
+    </template>
+  </main>
+  <button v-if="notice" role="alert" class="toast" :class="{ error: failed }" @click="notice = ''">
+    {{ notice }}　×
+  </button>
+</template>
