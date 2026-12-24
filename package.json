@@ -1,6 +1,6 @@
 {
   "name": "cecppanelcontroller",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "scripts": {
     "setup": "npm ci --prefix server && npm ci --prefix cliente",
     "build": "npm run build --prefix cliente",

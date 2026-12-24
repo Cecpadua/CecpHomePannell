@@ -30,14 +30,14 @@ function remove(scene){
 <section>
  <div class="bar"><h2>场景模式</h2><button class="primary" :disabled="disabled||saving||!lights.length" @click="edit()">＋ 新建场景</button></div>
  <p>选择场景里的灯，保存每盏灯的开关状态。</p>
- <div class="grid scene-grid">
-  <article v-for="scene in scenes" :key="scene.id">
+ <div class="grid">
+  <article class="scene-card" v-for="scene in scenes" :key="scene.id">
    <h3>{{scene.name}}</h3>
-   <p>{{scene.lights.length}} 盏灯 · 预设开启 {{scene.lights.filter(l=>l.status).length}} 盏</p>
+   <p>{{scene.lights.length}} 盏灯 · 开 {{scene.lights.filter(l=>l.status).length}} 盏</p>
    <div class="scene-actions">
     <button class="primary scene-preset" :disabled="disabled||saving" @click="apply(scene)">应用</button>
    </div>
-   <div class="scene-actions"><button :disabled="disabled||saving" @click="edit(scene)">编辑</button><button :disabled="disabled||saving" @click="remove(scene)">删除</button></div>
+   <div class="scene-actions scene-manage"><button :disabled="disabled||saving" @click="edit(scene)">编辑</button><button :disabled="disabled||saving" @click="remove(scene)">删除</button></div>
   </article>
  </div>
  <dialog ref="dialog" @cancel="saving && $event.preventDefault()">
@@ -60,9 +60,10 @@ function remove(scene){
 </section>
 </template>
 <style scoped>
-.scene-grid{grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr))}
-.scene-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
-.scene-actions button{width:100%;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;padding:10px 12px}
+.scene-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:5px}
+.scene-actions button{width:100%;min-width:0;min-height:36px;white-space:normal;overflow-wrap:anywhere;padding:4px 8px}
+.scene-card h3{margin:0 0 4px}
+.scene-manage button{min-height:27px;font-size:13px;padding:2px 6px}
 .scene-preset{grid-column:1/-1}
 .selection{max-height:48vh;overflow:auto}
 .scene-row{display:flex;align-items:center;gap:12px;justify-content:space-between}
