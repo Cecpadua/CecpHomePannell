@@ -18,13 +18,12 @@ async function run(path,method,body,message){
 async function save(){
  if(await run('scenes'+(id.value?'/'+id.value:''),id.value?'PUT':'POST',{name:name.value,lights:entries.value},'场景已保存'))dialog.value.close()
 }
-function apply(scene,action){
- const label={preset:'应用预设',on:'组内全开',off:'组内全关'}[action]
- if(confirm(label+'「'+scene.name+'」？仅操作场景中的 '+scene.lights.length+' 盏灯。'))
+function apply(scene){
+ const action='preset'
  run('control','POST',{sceneId:scene.id,action},'场景已执行')
 }
 function remove(scene){
- if(confirm('删除场景「'+scene.name+'」？'))run('scenes/'+scene.id,'DELETE',{},'场景已删除')
+ run('scenes/'+scene.id,'DELETE',{},'场景已删除')
 }
 </script>
 <template>
@@ -36,9 +35,7 @@ function remove(scene){
    <h3>{{scene.name}}</h3>
    <p>{{scene.lights.length}} 盏灯 · 预设开启 {{scene.lights.filter(l=>l.status).length}} 盏</p>
    <div class="scene-actions">
-    <button class="primary scene-preset" :disabled="disabled||saving" @click="apply(scene,'preset')">应用预设</button>
-    <button :disabled="disabled||saving" @click="apply(scene,'on')">组内全开</button>
-    <button :disabled="disabled||saving" @click="apply(scene,'off')">组内全关</button>
+    <button class="primary scene-preset" :disabled="disabled||saving" @click="apply(scene)">应用</button>
    </div>
    <div class="scene-actions"><button :disabled="disabled||saving" @click="edit(scene)">编辑</button><button :disabled="disabled||saving" @click="remove(scene)">删除</button></div>
   </article>

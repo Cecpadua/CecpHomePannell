@@ -39,7 +39,6 @@ function edit(row) {
   dialog.value.showModal()
 }
 async function change(row, remove = false) {
-  if (remove && !confirm('确认删除「' + row.name + '」？')) return
   saving.value = true
   try {
     await props.request(
@@ -82,7 +81,7 @@ async function debug() {
   </div>
   <article v-if="type === 'system'">
     <h2>关于本机</h2>
-    <p>CECP 智能控制台 · 1.2.1　/　Modbus 站号 {{ data.unit }}</p>
+    <p>CECP 智能控制台 · 1.2.2　/　Modbus 站号 {{ data.unit }}</p>
     <button @click="debug">切换调试工具</button>
     <h2>Modbus CRC 计算器</h2>
     <label>十六进制指令（不含 CRC）<input v-model="hex" /></label>

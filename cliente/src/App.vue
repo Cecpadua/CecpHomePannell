@@ -56,13 +56,7 @@ async function request(url, method, body) {
     throw Error(error || '请求失败（HTTP '+res.status+'），请核对页面地址与服务代理配置')
   }
 }
-async function control(items, action, type = page.value, label = '') {
-  if (
-    label &&
-    action !== 'cmdStop' &&
-    !confirm('确认' + label + '（' + items.length + (type === 'light' ? ' 盏）？' : ' 台）？'))
-  )
-    return
+async function control(items, action, type = page.value) {
   const light = type === 'light'
   if (light) busy.value = true
   try {
