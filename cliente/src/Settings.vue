@@ -2,7 +2,7 @@
 import { ref, computed, onUnmounted } from 'vue'
 import crc16modbus from 'crc/calculators/crc16modbus'
 const props = defineProps(['data', 'request', 'online'])
-const emit = defineEmits(['toast'])
+const emit = defineEmits(['toast','reconnect','reload'])
 const names = { light: '灯光', lightgroup: '分组', stair: '合唱台', camera: '相机', system: '本机' }
 const type = ref('light'),
   form = ref({}),
@@ -80,8 +80,11 @@ async function debug() {
     </button>
   </div>
   <article v-if="type === 'system'">
+    <h2>连接与页面</h2>
+    <p>{{ online ? '控制服务已连接' : '控制服务未连接，正在自动重试' }}</p>
+    <div class="flex filters"><button @click="emit('reconnect')">重连服务</button><button @click="emit('reload')">刷新页面</button></div>
     <h2>关于本机</h2>
-    <p>CECP 智能控制台 · 1.2.3　/　Modbus 站号 {{ data.unit }}</p>
+    <p>CECP 智能控制台 · 1.2.4　/　Modbus 站号 {{ data.unit }}</p>
     <button @click="debug">切换调试工具</button>
     <h2>Modbus CRC 计算器</h2>
     <label>十六进制指令（不含 CRC）<input v-model="hex" /></label>

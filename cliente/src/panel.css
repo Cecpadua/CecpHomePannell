@@ -373,3 +373,12 @@ select {
     font-size: 14px;
   }
 }
+
+.connection-action{background:transparent;color:#fff;border-color:#789796;min-height:34px;padding:4px 10px;font-size:13px}
+.connection-header,.connection-header>.flex{flex-wrap:wrap}
+header .connection-header{height:auto;min-height:70px;padding:10px 0}
+.offline-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media(max-width:680px){
+  header .connection-header{min-height:58px;gap:8px}
+  .connection-header>.flex{gap:7px}
+}

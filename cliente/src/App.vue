@@ -74,24 +74,44 @@ async function control(items, action, type = page.value) {
 function refresh() {
   if (lights.value.length && !busy.value) control(lights.value, 'read', 'light')
 }
-const stream = new EventSource('/api/events')
-stream.onmessage = (e) => {
-  const first = !online.value
-  data.value = JSON.parse(e.data)
-  online.value = true
-  if (first) refresh()
-}
-stream.onerror = () => {
+let stream
+function reconnect() {
+  stream?.close()
   online.value = false
+  const next = new EventSource('/api/events')
+  stream = next
+  next.onmessage = (e) => {
+    if (stream !== next) return
+    try {
+      const incoming = JSON.parse(e.data)
+      if (!Array.isArray(incoming.light)) throw Error('无效状态')
+      const first = !online.value
+      data.value = incoming
+      online.value = true
+      if (first) refresh()
+    } catch {
+      online.value = false
+      toast('状态数据异常，请刷新页面或检查服务', true)
+    }
+  }
+  next.onerror = () => {
+    if (stream === next) online.value = false
+  }
 }
+function reloadPage() {
+  const url = new URL(window.location.href)
+  url.searchParams.set('panel_refresh', Date.now().toString())
+  window.location.replace(url.href)
+}
+reconnect()
 onUnmounted(() => {
-  stream.close()
+  stream?.close()
   clearTimeout(timer)
 })
 </script>
 <template>
   <header>
-    <div class="wrap bar">
+    <div class="wrap bar connection-header">
       <strong><i class="mdi mdi-lightbulb-group-outline"></i> CECP <span>智能控制台</span></strong>
       <div class="flex">
         <small v-if="online" class="mode">{{ data.simulate ? '模拟模式' : '现场模式' }}</small>
@@ -99,6 +119,8 @@ onUnmounted(() => {
           ><b :class="{ connected: online }"></b
           >{{ online ? '已连接 · ' + data.total + ' 终端' : '正在重连' }}</span
         >
+        <button class="connection-action" @click="reconnect">重连</button>
+        <button class="connection-action" @click="reloadPage">刷新页面</button>
       </div>
     </div>
   </header>
@@ -115,7 +137,10 @@ onUnmounted(() => {
     </div>
   </nav>
   <main class="wrap">
-    <p v-if="!online" class="warning">控制服务未连接，正在自动重试。显示的数据可能已过期。</p>
+    <div v-if="!online" class="warning offline-bar">
+      <span>控制服务未连接，正在自动重试。显示的数据可能已过期。</span>
+      <div class="flex"><button @click="reconnect">立即重连</button><button @click="reloadPage">刷新页面</button></div>
+    </div>
     <template v-if="page === 'light'">
       <div class="bar hero">
         <div>
@@ -211,6 +236,8 @@ onUnmounted(() => {
       :request="request"
       :online="online"
       @toast="toast"
+      @reconnect="reconnect"
+      @reload="reloadPage"
     />
     <template v-else>
       <h1>{{ tabs[page][0] }}控制</h1>
