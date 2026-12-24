@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, onUnmounted } from 'vue'
 import Settings from './Settings.vue'
+import Scenes from './Scenes.vue'
 
 const tabs = {
   light: ['灯光', 'lightbulb-outline'],
@@ -48,7 +49,12 @@ async function request(url, method, body) {
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(90000),
   })
-  if (!res.ok) throw Error((await res.json()).error || '请求失败')
+  if (!res.ok) {
+    const message = await res.text()
+    let error
+    try { error=JSON.parse(message).error } catch {}
+    throw Error(error || '请求失败（HTTP '+res.status+'），请核对页面地址与服务代理配置')
+  }
 }
 async function control(items, action, type = page.value, label = '') {
   if (
@@ -144,7 +150,8 @@ onUnmounted(() => {
           </button>
         </div>
       </div>
-      <section v-for="g in groups" :key="g.id">
+      <Scenes :scenes="data.scenes || []" :disabled="!online || busy" :lights="lights" :request="request" @busy="busy=$event" @toast="toast"/>
+      <section v-for="g in groups"  :key="g.id">
         <div class="bar group-heading">
           <h2>
             {{ g.name }} <small>{{ g.unknown ? '状态未知' : g.count + '/' + g.items.length + ' 已开' }}</small>

@@ -62,7 +62,7 @@ function createPanel({
       })
   }
   function broadcast() {
-    const data = { simulate, unit, total: clients.size }
+    const data = { simulate, unit, total: clients.size, scenes: db.prepare('SELECT * FROM scenes ORDER BY id').all().map(s=>({...s,lights:JSON.parse(s.lights)})) }
     for (const type of Object.keys(tables)) data[type] = rows(type)
     for (const client of clients) client.write('data: ' + JSON.stringify(data) + '\n\n')
   }
@@ -72,8 +72,8 @@ function createPanel({
       req.headers.origin &&
       (!URL.canParse(req.headers.origin) || new URL(req.headers.origin).host !== req.headers.host)
     )
-      return res.sendStatus(403)
-    if (req.method !== 'GET' && req.get('X-Panel') !== '1') return res.sendStatus(403)
+      return res.status(403).json({error:'页面来源与服务地址不一致，请使用同一地址访问，或让反向代理保留 Host'})
+    if (req.method !== 'GET' && req.get('X-Panel') !== '1') return res.status(403).json({error:'请求缺少 X-Panel: 1，请刷新或更新前端页面'})
     next()
   })
   app.get('/api/events', (req, res) => {
@@ -147,15 +147,57 @@ function createPanel({
       res.json({ ok: true })
     })
   }
+  function saveScene(req,res){
+    const name=String(req.body.name || '').trim()
+    const id=Number(req.params.id)
+    if(req.params.id && !db.prepare('SELECT id FROM scenes WHERE id=?').get(id))
+      return res.status(404).json({error:'场景不存在'})
+    if(!name || name.length>60) return res.status(400).json({error:'场景名称应为 1–60 个字'})
+    const selected=req.body.lights
+    const lights=rows('light')
+    if(!Array.isArray(selected) || !selected.length || selected.length>lights.length ||
+       new Set(selected.map(l=>l?.id)).size!==selected.length ||
+       selected.some(l=>!l || typeof l.status!=='boolean' || !lights.some(r=>r.ready && r.id===l.id)))
+      return res.status(400).json({error:'请选择至少一盏有效灯光，并设置开关状态'})
+    const saved=selected.map(l=>{
+      const {id,ip,channel}=lights.find(r=>r.id===l.id)
+      return {id,ip,channel,status:l.status}
+    })
+    if(req.params.id) db.prepare('UPDATE scenes SET name=?,lights=? WHERE id=?').run(name,JSON.stringify(saved),id)
+    else db.prepare('INSERT INTO scenes(name,lights) VALUES (?,?)').run(name,JSON.stringify(saved))
+    broadcast()
+    res.json({ok:true})
+  }
+  app.post('/api/scenes',saveScene)
+  app.put('/api/scenes/:id',saveScene)
+  app.delete('/api/scenes/:id',(req,res)=>{
+    const result=db.prepare('DELETE FROM scenes WHERE id=?').run(req.params.id)
+    if(!result.changes) return res.status(404).json({error:'场景不存在'})
+    broadcast()
+    res.json({ok:true})
+  })
   app.post('/api/control', async (req, res, next) => {
     try {
-      const { type, ids, action } = req.body
+      let { type, ids, action } = req.body
+      let scene
+      if(req.body.sceneId !== undefined){
+        const record=db.prepare('SELECT lights FROM scenes WHERE id=?').get(req.body.sceneId)
+        if(!record) return res.status(404).json({error:'场景不存在'})
+        if(action!==undefined && !['preset','on','off'].includes(action))
+          return res.status(400).json({error:'无效场景操作'})
+        scene=JSON.parse(record.lights)
+        if(action==='on' || action==='off') scene=scene.map(l=>({...l,status:action==='on'}))
+        const current=rows('light')
+        if(scene.some(saved=>!current.some(l=>l.ready && l.id===saved.id && l.ip===saved.ip && l.channel===saved.channel)))
+          return res.status(409).json({error:'场景中的灯光配置已更改，请重新保存场景'})
+        type='light';ids=scene.map(l=>l.id);action='scene'
+      }
       const light = type === 'light'
       if (
         !['light', 'camera', 'stair'].includes(type) ||
         !Array.isArray(ids) ||
         !ids.length ||
-        !(light ? ['on', 'off', 'read'] : ['cmdUp', 'cmdStop', 'cmdDown']).includes(action)
+        !(light ? ['on', 'off', 'read', ...(scene ? ['scene'] : [])] : ['cmdUp', 'cmdStop', 'cmdDown']).includes(action)
       )
         return res.status(400).json({ error: '无效操作' })
       const targets = rows(type).filter((r) => ids.includes(r.id) && r.ready)
@@ -167,7 +209,12 @@ function createPanel({
           if (light && busy.has(ip)) return errors.push(ip + ' 正忙，请稍后刷新')
           if (light) busy.add(ip)
           try {
-            if (light)
+            if(scene){
+              for(const status of [false,true]){
+                const channels=group.filter(l=>scene.find(saved=>saved.id===l.id).status===status).map(l=>l.channel)
+                if(channels.length) states.set(ip,await relay(ip,channels,status))
+              }
+            } else if (light)
               states.set(
                 ip,
                 await relay(ip, action === 'read' ? [] : group.map((r) => r.channel), action === 'on'),

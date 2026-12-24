@@ -73,6 +73,25 @@ test('configuration and simulated controls on isolated SQLite', async (t) => {
     (await api('light')).map((l) => l.status),
     [true, false],
   )
+  await api('scenes',{name:'讲道',lights:[{id:1,status:true}]})
+  await api('control',{type:'light',ids:[1,2],action:'off'})
+  await api('control',{sceneId:1})
+  assert.deepEqual((await api('light')).map(l=>l.status),[true,false])
+  await api('scenes/1',{name:'礼拜',lights:[{id:2,status:false}]},200,'PUT')
+  await api('control',{sceneId:1,action:'on'})
+  assert.deepEqual((await api('light')).map(l=>l.status),[true,true])
+  await api('control',{sceneId:1,action:'off'})
+  assert.deepEqual((await api('light')).map(l=>l.status),[true,false])
+  await api('control',{sceneId:1,action:'invalid'},400)
+  await api('scenes',{name:'重复',lights:[{id:1,status:true},{id:1,status:false}]},400)
+  await api('scenes/1',{name:'讲道',lights:[{id:1,status:true}]},200,'PUT')
+  await api('light/1',{...light,channel:31},200,'PUT')
+  await api('control',{sceneId:1},409)
+  await api('scenes/1',{},200,'DELETE')
+  await api('control',{sceneId:1},404)
+  await api('scenes',{name:''},400)
+  await api('light',{name:'unknown',ip:'192.168.1.3:23',channel:1})
+  await api('scenes',{name:'未知灯态',lights:[{id:3,status:false}]})
   const motor = { name: 'A', ip: light.ip, cmdUp: 'AA', cmdDown: 'BB', cmdStop: 'CC' }
   assert.equal(ready('stair', { ...motor, ip: 'localhost' }), false)
   for (const type of ['camera', 'stair']) {

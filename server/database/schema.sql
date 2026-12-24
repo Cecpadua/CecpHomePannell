@@ -34,3 +34,9 @@ CREATE TABLE IF NOT EXISTS "stairs" (
   "cmdDown" TEXT,
   "cmdStop" TEXT
 );
+
+CREATE TABLE IF NOT EXISTS scenes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  lights TEXT NOT NULL
+);
