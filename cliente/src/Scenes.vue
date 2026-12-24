@@ -35,12 +35,12 @@ function remove(scene){
   <article v-for="scene in scenes" :key="scene.id">
    <h3>{{scene.name}}</h3>
    <p>{{scene.lights.length}} 盏灯 · 预设开启 {{scene.lights.filter(l=>l.status).length}} 盏</p>
-   <div class="flex">
-    <button class="primary" :disabled="disabled||saving" @click="apply(scene,'preset')">应用预设</button>
+   <div class="scene-actions">
+    <button class="primary scene-preset" :disabled="disabled||saving" @click="apply(scene,'preset')">应用预设</button>
     <button :disabled="disabled||saving" @click="apply(scene,'on')">组内全开</button>
     <button :disabled="disabled||saving" @click="apply(scene,'off')">组内全关</button>
    </div>
-   <div class="flex"><button :disabled="disabled||saving" @click="edit(scene)">编辑</button><button :disabled="disabled||saving" @click="remove(scene)">删除</button></div>
+   <div class="scene-actions"><button :disabled="disabled||saving" @click="edit(scene)">编辑</button><button :disabled="disabled||saving" @click="remove(scene)">删除</button></div>
   </article>
  </div>
  <dialog ref="dialog" @cancel="saving && $event.preventDefault()">
@@ -64,7 +64,9 @@ function remove(scene){
 </template>
 <style scoped>
 .scene-grid{grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr))}
-article .flex{margin-top:12px;flex-wrap:wrap}
+.scene-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.scene-actions button{width:100%;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;padding:10px 12px}
+.scene-preset{grid-column:1/-1}
 .selection{max-height:48vh;overflow:auto}
 .scene-row{display:flex;align-items:center;gap:12px;justify-content:space-between}
 .scene-row select{width:110px;flex-shrink:0}
